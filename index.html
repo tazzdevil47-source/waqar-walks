@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Waqar Walks">
+<meta name="theme-color" content="#00e5a0">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>Waqar Walks</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#08090d;--s1:#111318;--s2:#181c24;--bd:#252b38;
+  --g:#00e5a0;--b:#00b8ff;--r:#ff4f6a;--a:#f5a623;
+  --tx:#edeef2;--mt:#6b7485;--mt2:#3a404f;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:'DM Sans',sans-serif;color:var(--tx)}
+#map{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1}
+.leaflet-container{background:#1a1e28}
+
+/* ── WELCOME ── */
+#welcome{
+  position:fixed;inset:0;z-index:1000;
+  background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:32px 28px;
+  transition:opacity .5s ease;
+}
+#welcome.fade{opacity:0;pointer-events:none}
+.wlc-glow{width:90px;height:90px;border-radius:50%;background:var(--g);display:flex;align-items:center;justify-content:center;font-size:42px;margin-bottom:28px;box-shadow:0 0 60px rgba(0,229,160,.3)}
+.wlc-title{font-family:'Syne',sans-serif;font-size:32px;font-weight:800;color:var(--tx);text-align:center;line-height:1.15;margin-bottom:10px}
+.wlc-title span{color:var(--g)}
+.wlc-sub{font-size:14px;color:var(--mt);text-align:center;line-height:1.7;max-width:280px;margin-bottom:40px}
+.wlc-btn{width:100%;max-width:280px;padding:16px;border-radius:16px;border:none;background:var(--g);color:#000;font-family:'Syne',sans-serif;font-size:17px;font-weight:800;cursor:pointer;letter-spacing:.3px;transition:filter .15s}
+.wlc-btn:active{filter:brightness(1.15)}
+.wlc-hint{margin-top:16px;font-size:12px;color:var(--mt2);text-align:center}
+
+/* ── INSTALL BANNER ── */
+#installBanner{
+  position:fixed;bottom:0;left:0;right:0;z-index:900;
+  background:var(--s1);border-top:1px solid var(--g);
+  padding:14px 18px 28px;
+  display:none;
+  align-items:center;gap:12px;
+}
+#installBanner.show{display:flex}
+.ib-txt{flex:1;font-size:13px;color:var(--mt);line-height:1.4}
+.ib-txt strong{color:var(--tx);display:block;margin-bottom:2px}
+.ib-btn{padding:10px 18px;border-radius:10px;border:none;background:var(--g);color:#000;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0}
+.ib-x{color:var(--mt);font-size:22px;cursor:pointer;padding:4px;flex-shrink:0}
+
+/* ── TOP BAR ── */
+#topbar{position:fixed;top:0;left:0;right:0;z-index:100;padding:14px 14px 0;pointer-events:none}
+.tb-inner{display:flex;align-items:center;gap:8px;pointer-events:all}
+.logo-pill{display:flex;align-items:center;gap:7px;background:var(--s1);border:1px solid var(--bd);border-radius:50px;padding:7px 14px 7px 8px;box-shadow:0 4px 20px rgba(0,0,0,.6);flex-shrink:0}
+.logo-ico{width:28px;height:28px;border-radius:50%;background:var(--g);display:flex;align-items:center;justify-content:center;font-size:14px}
+.logo-txt{font-family:'Syne',sans-serif;font-size:14px;font-weight:800;color:var(--tx)}
+.srch-wrap{flex:1;position:relative}
+.srch-in{width:100%;background:var(--s1);border:1px solid var(--bd);border-radius:50px;padding:10px 14px 10px 36px;font-size:16px;color:var(--tx);font-family:'DM Sans',sans-serif;outline:none;box-shadow:0 4px 20px rgba(0,0,0,.6);transition:border-color .15s}
+.srch-in:focus{border-color:var(--g)}
+.srch-in::placeholder{color:var(--mt)}
+.srch-ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none}
+.srch-drop{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--s1);border:1px solid var(--bd);border-radius:16px;display:none;box-shadow:0 8px 32px rgba(0,0,0,.7);max-height:220px;overflow-y:auto;z-index:300}
+.srch-drop.open{display:block}
+.srch-item{padding:11px 15px;cursor:pointer;border-bottom:1px solid var(--bd);transition:background .1s}
+.srch-item:last-child{border-bottom:none}
+.srch-item:active{background:var(--s2)}
+.si-main{font-size:13px;font-weight:500;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.si-sub{font-size:11px;color:var(--mt);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── MODE BADGE ── */
+#modeBadge{position:fixed;z-index:101;left:50%;transform:translateX(-50%);top:74px;transition:opacity .25s;pointer-events:none}
+#modeBadge.hide{opacity:0}
+.mbadge{display:inline-flex;align-items:center;gap:7px;padding:7px 16px;border-radius:50px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:.3px;box-shadow:0 4px 16px rgba(0,0,0,.5);white-space:nowrap}
+.mb-start{background:#091f30;border:1px solid var(--b);color:var(--b)}
+.mb-mid  {background:#1a1500;border:1px solid var(--a);color:var(--a)}
+.mb-full {background:#0e1a0e;border:1px solid var(--g);color:var(--g)}
+.mb-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ── WAYPOINT SUMMARY ── */
+#wpSummary{position:fixed;z-index:100;left:14px;right:14px;top:74px;display:none}
+.wps-inner{background:var(--s1);border:1px solid var(--bd);border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.5);overflow:hidden}
+.wps-scroll{max-height:190px;overflow-y:auto}
+.wp-row{display:flex;align-items:center;gap:9px;padding:9px 13px;border-bottom:1px solid var(--bd)}
+.wp-row:last-child{border-bottom:none}
+.wp-num{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:10px;font-weight:800;flex-shrink:0}
+.wp-name{font-size:12px;color:var(--tx);font-weight:500;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wp-del{color:var(--mt);font-size:18px;cursor:pointer;padding:0 3px;line-height:1;flex-shrink:0}
+.wp-del:active{color:var(--r)}
+
+/* ── LOCATE / TOAST ── */
+#locateBtn{position:fixed;right:14px;bottom:172px;z-index:100;width:44px;height:44px;border-radius:50%;background:var(--s1);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;box-shadow:0 4px 16px rgba(0,0,0,.5);transition:background .15s}
+#locateBtn:active{background:var(--s2)}
+#toast{position:fixed;bottom:180px;left:50%;transform:translateX(-50%);z-index:400;background:var(--s2);border:1px solid var(--bd);border-radius:50px;padding:8px 18px;font-size:12px;color:var(--mt);box-shadow:0 4px 20px rgba(0,0,0,.5);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+
+/* ── BOTTOM SHEET ── */
+#sheet{position:fixed;bottom:0;left:0;right:0;z-index:200;background:var(--s1);border-top:1px solid var(--bd);border-radius:24px 24px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.6);transition:transform .35s cubic-bezier(.32,.72,0,1);will-change:transform;padding-bottom:env(safe-area-inset-bottom,16px)}
+#sheet.mini{transform:translateY(calc(100% - 158px))}
+#sheet.full{transform:translateY(0)}
+.sh-drag{width:36px;height:4px;border-radius:2px;background:var(--bd);margin:10px auto 0;cursor:pointer}
+.sh-pad{padding:14px 18px 10px}
+.mini-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.spd-ctrl{display:flex;align-items:center;background:var(--s2);border:1px solid var(--bd);border-radius:14px;overflow:hidden;flex-shrink:0}
+.spd-btn{width:44px;height:54px;border:none;background:transparent;color:var(--tx);font-size:26px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .1s}
+.spd-btn:active{background:var(--bd)}
+.spd-mid{display:flex;flex-direction:column;align-items:center;padding:0 10px;min-width:64px}
+.spd-num{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:var(--g);line-height:1}
+.spd-unit{font-size:10px;color:var(--mt)}
+.act-btn{flex:1;height:54px;border-radius:14px;border:none;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.2px;transition:all .15s}
+.ab-plan{background:var(--b);color:#000}.ab-plan:active{filter:brightness(1.15)}
+.ab-go  {background:var(--g);color:#000}.ab-go:active{filter:brightness(1.15)}
+.ab-pause{background:var(--a);color:#000}.ab-pause:active{filter:brightness(1.15)}
+.ab-off {background:var(--s2);color:var(--mt);border:1px solid var(--bd);cursor:default}
+.exp{display:none}
+#sheet.full .exp{display:block}
+.exp-line{border:none;border-top:1px solid var(--bd);margin:4px 0 14px}
+.presets{display:flex;gap:6px;margin-bottom:12px}
+.pre{flex:1;padding:8px 0;border-radius:10px;background:var(--s2);border:1px solid var(--bd);color:var(--mt);font-family:'DM Sans',sans-serif;font-size:11px;cursor:pointer;transition:all .15s;text-align:center;line-height:1.6}
+.pre.on{background:#062919;border-color:var(--g);color:var(--g)}
+.pre:active{border-color:var(--g);color:var(--g)}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.stat-c{background:var(--s2);border:1px solid var(--bd);border-radius:14px;padding:12px 10px}
+.st-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.6px;color:var(--mt);margin-bottom:3px}
+.st-val{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;line-height:1}
+.st-val.g{color:var(--g)}.st-val.a{color:var(--a)}
+.st-sub{font-size:9px;color:var(--mt2);margin-top:2px}
+.prog-card{background:var(--s2);border:1px solid var(--bd);border-radius:14px;padding:13px;margin-bottom:12px}
+.prog-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.prog-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--mt)}
+.prog-pct{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--g)}
+.prog-track{height:6px;background:var(--bd);border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--g),var(--b));border-radius:3px;width:0%;transition:width .5s ease}
+.prog-ends{display:flex;justify-content:space-between;font-size:9px;color:var(--mt2);margin-top:5px}
+.reset-row{display:flex;gap:8px}
+.rst-btn{flex:1;padding:12px 8px;border-radius:12px;background:transparent;border:1px solid var(--bd);color:var(--mt);font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;transition:all .15s;line-height:1.3;text-align:center}
+.rst-walk:active{border-color:var(--a);color:var(--a)}
+.rst-all:active {border-color:var(--r);color:var(--r)}
+
+/* ── ARRIVED ── */
+#arrived{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.8);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+#arrived.show{display:flex}
+.arr-card{background:var(--s1);border:1px solid var(--g);border-radius:26px;padding:30px 24px;text-align:center;width:100%;max-width:320px;box-shadow:0 0 60px rgba(0,229,160,.15)}
+.arr-em{font-size:52px;display:block;margin-bottom:10px}
+.arr-title{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--g);margin-bottom:5px}
+.arr-sub{font-size:13px;color:var(--mt);line-height:1.6;margin-bottom:16px}
+.arr-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.arr-s{background:var(--s2);border-radius:12px;padding:11px}
+.arr-sv{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--tx)}
+.arr-sl{font-size:10px;color:var(--mt);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+.arr-btn-row{display:flex;gap:8px}
+.arr-btn{flex:1;padding:14px;border-radius:12px;border:none;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;cursor:pointer}
+.arr-btn.again{background:var(--g);color:#000}
+.arr-btn.new  {background:var(--s2);border:1px solid var(--bd);color:var(--mt)}
+
+/* ── WALKER ── */
+.wkr{position:relative;width:22px;height:22px}
+.wkr-pulse{position:absolute;inset:-7px;border-radius:50%;border:2px solid rgba(0,229,160,.4);animation:rp 1.8s ease-out infinite}
+.wkr-core{position:absolute;inset:3px;border-radius:50%;background:var(--g);border:3px solid #fff}
+@keyframes rp{0%{transform:scale(.7);opacity:1}100%{transform:scale(2.4);opacity:0}}
+
+.leaflet-control-zoom{border:1px solid var(--bd)!important;border-radius:12px!important;overflow:hidden}
+.leaflet-control-zoom a{background:var(--s1)!important;color:var(--tx)!important;border-color:var(--bd)!important}
+.leaflet-bottom.leaflet-right{bottom:165px!important}
+</style>
+</head>
+<body>
+
+<!-- WELCOME -->
+<div id="welcome">
+  <div class="wlc-glow">🚶</div>
+  <div class="wlc-title">Welcome to<br><span>Waqar Walks</span></div>
+  <div class="wlc-sub">Your virtual treadmill companion.<br>Pin a route on the world map, set your treadmill speed, and walk anywhere on Earth.</div>
+  <button class="wlc-btn" onclick="startApp()">Let's Walk →</button>
+  <div class="wlc-hint">Your waypoints are saved automatically</div>
+</div>
+
+<!-- INSTALL BANNER (Android Chrome) -->
+<div id="installBanner">
+  <div class="ib-txt">
+    <strong>Install Waqar Walks</strong>
+    Add to your home screen for the full app experience
+  </div>
+  <button class="ib-btn" onclick="installApp()">Install</button>
+  <div class="ib-x" onclick="dismissInstall()">×</div>
+</div>
+
+<div id="map"></div>
+
+<div id="topbar">
+  <div class="tb-inner">
+    <div class="logo-pill">
+      <div class="logo-ico">🚶</div>
+      <div class="logo-txt">Waqar Walks</div>
+    </div>
+    <div class="srch-wrap">
+      <span class="srch-ico">🔍</span>
+      <input class="srch-in" id="searchIn" placeholder="Search &amp; add a stop…" autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="srch-drop" id="searchDrop"></div>
+    </div>
+  </div>
+</div>
+
+<div id="modeBadge">
+  <div class="mbadge mb-start" id="mbInner">
+    <div class="mb-dot" id="mbDot" style="background:var(--b)"></div>
+    <span id="mbTxt">Tap the map to add your first stop</span>
+  </div>
+</div>
+
+<div id="wpSummary">
+  <div class="wps-inner">
+    <div class="wps-scroll" id="wpList"></div>
+  </div>
+</div>
+
+<div id="locateBtn" onclick="locateMe()">📍</div>
+<div id="toast"></div>
+
+<div id="sheet" class="mini">
+  <div class="sh-drag" id="shDrag"></div>
+  <div class="sh-pad">
+    <div class="mini-row">
+      <div class="spd-ctrl">
+        <button class="spd-btn" onclick="adjSpd(-0.5)">−</button>
+        <div class="spd-mid">
+          <div class="spd-num" id="spdNum">5.0</div>
+          <div class="spd-unit">km/h</div>
+        </div>
+        <button class="spd-btn" onclick="adjSpd(0.5)">+</button>
+      </div>
+      <button class="act-btn ab-off" id="mainBtn" onclick="mainAction()">Add stops first</button>
+    </div>
+    <div class="exp">
+      <hr class="exp-line">
+      <div class="presets">
+        <div class="pre" data-v="3" onclick="setSpd(3)">Slow<br>3 km/h</div>
+        <div class="pre" data-v="5" onclick="setSpd(5)">Walk<br>5 km/h</div>
+        <div class="pre on" data-v="6" onclick="setSpd(6)">Brisk<br>6 km/h</div>
+        <div class="pre" data-v="9" onclick="setSpd(9)">Jog<br>9 km/h</div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-c"><div class="st-lbl">Covered</div><div class="st-val g" id="sCov">0.00</div><div class="st-sub">km</div></div>
+        <div class="stat-c"><div class="st-lbl">Remaining</div><div class="st-val" id="sRem">—</div><div class="st-sub">km</div></div>
+        <div class="stat-c"><div class="st-lbl">Elapsed</div><div class="st-val" id="sTime">00:00</div><div class="st-sub">hh:mm</div></div>
+      </div>
+      <div class="prog-card">
+        <div class="prog-top"><div class="prog-lbl">Progress</div><div class="prog-pct" id="sPct">0%</div></div>
+        <div class="prog-track"><div class="prog-fill" id="sFill"></div></div>
+        <div class="prog-ends"><span>Start</span><span id="sETA">ETA —</span></div>
+      </div>
+      <div class="reset-row">
+        <button class="rst-btn rst-walk" onclick="resetWalk()">↺ Reset Walk<br><span style="font-size:10px;opacity:.6">Keep waypoints</span></button>
+        <button class="rst-btn rst-all"  onclick="resetAll()">✕ Reset Waypoints<br><span style="font-size:10px;opacity:.6">Clear everything</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="arrived">
+  <div class="arr-card">
+    <span class="arr-em">🎉</span>
+    <div class="arr-title">You Made It!</div>
+    <div class="arr-sub">Waqar has completed the walk!<br>Amazing effort!</div>
+    <div class="arr-grid">
+      <div class="arr-s"><div class="arr-sv" id="arrDist">—</div><div class="arr-sl">km walked</div></div>
+      <div class="arr-s"><div class="arr-sv" id="arrTime">—</div><div class="arr-sl">time taken</div></div>
+    </div>
+    <div class="arr-btn-row">
+      <button class="arr-btn again" onclick="walkAgain()">↺ Walk Again</button>
+      <button class="arr-btn new"   onclick="resetAll()">New Route</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var map, routeLayer, walkerMkr;
+var wpMarkers   = [];
+var waypoints   = [];
+var MAX_WP      = 10;
+var routeCoords = [];
+var cumDist     = [];
+var totalDist   = 0;
+var spd         = 5;
+var distTrav    = 0;
+var elapsedS    = 0;
+var walkTimer   = null;
+var isWalking   = false;
+var hasRoute    = false;
+var srchTimer   = null;
+var toastTimer  = null;
+var shState     = 'mini';
+var deferredInstall = null;
+
+// ── SERVICE WORKER ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(function(reg) {
+    console.log('SW registered');
+  }).catch(function(err) {
+    console.log('SW error:', err);
+  });
+}
+
+// ── INSTALL PROMPT (Android Chrome) ──
+window.addEventListener('beforeinstallprompt', function(e) {
+  e.preventDefault();
+  deferredInstall = e;
+  document.getElementById('installBanner').classList.add('show');
+});
+function installApp() {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(function(){ dismissInstall(); });
+}
+function dismissInstall() {
+  document.getElementById('installBanner').classList.remove('show');
+}
+
+// ── WELCOME ──
+function startApp() {
+  var wlc = document.getElementById('welcome');
+  wlc.classList.add('fade');
+  setTimeout(function(){ wlc.style.display = 'none'; }, 500);
+}
+
+// ── MAP ──
+map = L.map('map', { zoomControl: true }).setView([20, 0], 2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+  maxZoom: 19
+}).addTo(map);
+map.on('click', onMapClick);
+
+// ── SHEET ──
+var sheet  = document.getElementById('sheet');
+var shDrag = document.getElementById('shDrag');
+var dragY0 = 0, dragging = false;
+shDrag.addEventListener('click', function(){ toggleSheet(); });
+shDrag.addEventListener('touchstart', function(e){ dragY0=e.touches[0].clientY; dragging=false; sheet.style.transition='none'; }, {passive:true});
+shDrag.addEventListener('touchmove',  function(e){ if(Math.abs(e.touches[0].clientY-dragY0)>5) dragging=true; }, {passive:true});
+shDrag.addEventListener('touchend',   function(e){
+  sheet.style.transition='';
+  var dy=e.changedTouches[0].clientY-dragY0;
+  if(!dragging){toggleSheet();return;}
+  if(dy>40) setSheet('mini'); else if(dy<-40) setSheet('full'); else toggleSheet();
+}, {passive:true});
+function toggleSheet(){ setSheet(shState==='mini'?'full':'mini'); }
+function setSheet(s){ shState=s; sheet.className=s; }
+
+// ── ICONS ──
+var walkerIcon = L.divIcon({
+  className:'',
+  html:'<div class="wkr"><div class="wkr-pulse"></div><div class="wkr-core"></div></div>',
+  iconSize:[22,22], iconAnchor:[11,11]
+});
+function makePinIcon(color, label, num) {
+  return L.divIcon({
+    className:'',
+    html:'<div style="display:flex;flex-direction:column;align-items:center;gap:1px">'
+        +'<div style="width:26px;height:26px;border-radius:50%;background:'+color+';border:3px solid #fff;'
+        +'box-shadow:0 2px 8px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;'
+        +'font-family:sans-serif;font-size:10px;font-weight:800;color:#000">'+num+'</div>'
+        +'<div style="font-size:9px;color:#fff;background:rgba(0,0,0,.7);padding:1px 5px;border-radius:4px;'
+        +'white-space:nowrap;font-family:sans-serif;margin-top:1px">'+label+'</div></div>',
+    iconSize:[60,40], iconAnchor:[30,13]
+  });
+}
+
+function rebuildMarkers() {
+  wpMarkers.forEach(function(m){ if(m) map.removeLayer(m); });
+  wpMarkers=[];
+  waypoints.forEach(function(wp,i){
+    var color=i===0?'#00b8ff':(i===waypoints.length-1?'#ff4f6a':'#f5a623');
+    var label=i===0?'Start':(i===waypoints.length-1?'End':'Stop '+(i+1));
+    wpMarkers.push(L.marker([wp.lat,wp.lng],{icon:makePinIcon(color,label,i+1)}).addTo(map));
+  });
+}
+
+// ── LOCALSTORAGE ──
+function saveWaypoints() {
+  try { localStorage.setItem('waqar_waypoints', JSON.stringify(waypoints)); } catch(e){}
+}
+function loadWaypoints() {
+  try {
+    var raw=localStorage.getItem('waqar_waypoints');
+    if(raw){
+      var loaded=JSON.parse(raw);
+      if(Array.isArray(loaded)&&loaded.length>0){
+        waypoints=loaded;
+        rebuildMarkers();
+        if(waypoints.length===1) map.setView([waypoints[0].lat,waypoints[0].lng],13);
+        else map.fitBounds(waypoints.map(function(w){return[w.lat,w.lng];}),{padding:[60,60]});
+        refreshUI();
+        toast('Welcome back! '+waypoints.length+' stop(s) restored.');
+      }
+    }
+  } catch(e){}
+}
+
+// ── MAP CLICK ──
+function onMapClick(e) {
+  if(isWalking) return;
+  if(waypoints.length>=MAX_WP){toast('Max 10 stops reached. Delete one first.');return;}
+  addWaypoint(e.latlng.lat,e.latlng.lng,null);
+}
+function addWaypoint(lat,lng,name) {
+  waypoints.push({lat:lat,lng:lng,name:name||(lat.toFixed(4)+', '+lng.toFixed(4))});
+  hasRoute=false; wipeRoute(); rebuildMarkers(); saveWaypoints();
+  if(!name) reverseGeo(lat,lng,waypoints.length-1);
+  refreshUI();
+}
+function reverseGeo(lat,lng,idx) {
+  fetch('https://nominatim.openstreetmap.org/reverse?lat='+lat+'&lon='+lng+'&format=json')
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(idx<waypoints.length){
+        waypoints[idx].name=d.display_name?d.display_name.split(',').slice(0,3).join(', '):waypoints[idx].name;
+        saveWaypoints(); renderWpList();
+      }
+    }).catch(function(){});
+}
+function deleteWaypoint(idx) {
+  waypoints.splice(idx,1); hasRoute=false; wipeRoute(); rebuildMarkers(); saveWaypoints(); refreshUI();
+}
+
+// ── SEARCH ──
+var searchIn=document.getElementById('searchIn');
+var searchDrop=document.getElementById('searchDrop');
+searchIn.addEventListener('input',function(){
+  clearTimeout(srchTimer);
+  var q=searchIn.value.trim();
+  if(q.length<3){searchDrop.classList.remove('open');return;}
+  srchTimer=setTimeout(function(){doSearch(q);},420);
+});
+searchIn.addEventListener('blur',function(){setTimeout(function(){searchDrop.classList.remove('open');},200);});
+function doSearch(q) {
+  fetch('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(q)+'&format=json&limit=5')
+    .then(function(r){return r.json();})
+    .then(function(results){
+      searchDrop.innerHTML='';
+      if(!results.length){searchDrop.innerHTML='<div class="srch-item"><div class="si-main" style="color:var(--mt)">No results</div></div>';searchDrop.classList.add('open');return;}
+      results.forEach(function(p){
+        var parts=p.display_name.split(',');
+        var el=document.createElement('div');
+        el.className='srch-item';
+        el.innerHTML='<div class="si-main">'+parts[0]+'</div><div class="si-sub">'+parts.slice(1,3).join(',')+'</div>';
+        el.addEventListener('click',function(){
+          if(waypoints.length>=MAX_WP){toast('Max 10 stops reached');return;}
+          searchIn.value=''; searchDrop.classList.remove('open');
+          addWaypoint(parseFloat(p.lat),parseFloat(p.lon),p.display_name.split(',').slice(0,3).join(', '));
+          map.setView([parseFloat(p.lat),parseFloat(p.lon)],13);
+        });
+        searchDrop.appendChild(el);
+      });
+      searchDrop.classList.add('open');
+    }).catch(function(){});
+}
+
+// ── LOCATE ──
+function locateMe() {
+  if(!navigator.geolocation){toast('Geolocation not available');return;}
+  toast('Getting your location…');
+  navigator.geolocation.getCurrentPosition(
+    function(pos){
+      var lat=pos.coords.latitude,lng=pos.coords.longitude;
+      map.setView([lat,lng],14);
+      if(waypoints.length===0){addWaypoint(lat,lng,null);toast('First stop pinned at your location!');}
+      else{toast('Map moved to your location');}
+    },
+    function(){toast('Could not get location');}
+  );
+}
+
+// ── RENDER LIST ──
+function renderWpList() {
+  var list=document.getElementById('wpList');
+  list.innerHTML='';
+  waypoints.forEach(function(wp,i){
+    var color=i===0?'#00b8ff':(i===waypoints.length-1?'#ff4f6a':'#f5a623');
+    var label=i===0?'Start':(i===waypoints.length-1?'End':'Stop '+(i+1));
+    var row=document.createElement('div');
+    row.className='wp-row';
+    row.innerHTML='<div class="wp-num" style="background:'+color+';color:#000">'+(i+1)+'</div>'
+      +'<div style="display:flex;flex-direction:column;flex:1;overflow:hidden">'
+      +'<div style="font-size:9px;color:var(--mt);text-transform:uppercase;letter-spacing:.4px">'+label+'</div>'
+      +'<div class="wp-name">'+wp.name+'</div></div>'
+      +'<div class="wp-del" onclick="deleteWaypoint('+i+')">×</div>';
+    list.appendChild(row);
+  });
+}
+
+// ── REFRESH UI ──
+function refreshUI() {
+  var n=waypoints.length;
+  var badge=document.getElementById('modeBadge');
+  var inner=document.getElementById('mbInner');
+  var dot=document.getElementById('mbDot');
+  var txt=document.getElementById('mbTxt');
+  var btn=document.getElementById('mainBtn');
+  var sum=document.getElementById('wpSummary');
+  if(n>0){sum.style.display='block';renderWpList();}else{sum.style.display='none';}
+  if(n===0){badge.classList.remove('hide');inner.className='mbadge mb-start';dot.style.background='var(--b)';txt.textContent='Tap the map to add your first stop';}
+  else if(n===1){badge.classList.remove('hide');inner.className='mbadge mb-mid';dot.style.background='var(--a)';txt.textContent='Add at least one more stop';}
+  else if(!hasRoute){badge.classList.remove('hide');inner.className='mbadge mb-full';dot.style.background='var(--g)';txt.textContent=n+' stops · tap map to add more';}
+  else{badge.classList.add('hide');}
+  if(n<2){btn.textContent='Add stops first';btn.className='act-btn ab-off';}
+  else if(!hasRoute){btn.textContent='Plan Route ('+n+' stops)';btn.className='act-btn ab-plan';}
+  else if(isWalking){btn.textContent='⏸  Pause';btn.className='act-btn ab-pause';}
+  else{btn.textContent='▶  Start Walk';btn.className='act-btn ab-go';}
+}
+
+// ── MATH ──
+function hav(la1,lo1,la2,lo2){var R=6371,r=Math.PI/180,dL=(la2-la1)*r,dO=(lo2-lo1)*r,a=Math.sin(dL/2)*Math.sin(dL/2)+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dO/2)*Math.sin(dO/2);return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
+function buildCum(c){var d=[0];for(var i=1;i<c.length;i++)d.push(d[i-1]+hav(c[i-1][1],c[i-1][0],c[i][1],c[i][0]));return d;}
+function posAt(d){
+  if(d<=0)return routeCoords[0];
+  if(d>=totalDist)return routeCoords[routeCoords.length-1];
+  for(var i=1;i<cumDist.length;i++){if(cumDist[i]>=d){var t=(d-cumDist[i-1])/(cumDist[i]-cumDist[i-1]);return[routeCoords[i-1][0]+t*(routeCoords[i][0]-routeCoords[i-1][0]),routeCoords[i-1][1]+t*(routeCoords[i][1]-routeCoords[i-1][1])];}}
+  return routeCoords[routeCoords.length-1];
+}
+
+// ── ROUTING ──
+function planRoute(){
+  if(waypoints.length<2){toast('Add at least 2 stops first');return;}
+  toast('Finding your route…');
+  var coords=waypoints.map(function(w){return w.lng+','+w.lat;}).join(';');
+  var sfx='?overview=full&geometries=geojson';
+  var servers=['https://routing.openstreetmap.de/routed-foot/route/v1/foot/'+coords+sfx,'https://router.project-osrm.org/route/v1/foot/'+coords+sfx,'https://routing.openstreetmap.de/routed-bike/route/v1/bike/'+coords+sfx];
+  function tryServer(i){
+    if(i>=servers.length){useStraightLine();return;}
+    fetch(servers[i]).then(function(r){if(!r.ok)throw new Error('bad');return r.json();}).then(function(d){if(!d.routes||!d.routes.length)throw new Error('empty');applyRoute(d.routes[0].geometry.coordinates,false);}).catch(function(){tryServer(i+1);});
+  }
+  tryServer(0);
+}
+function useStraightLine(){
+  var steps=Math.max(20,Math.floor(60/waypoints.length)),coords=[];
+  for(var i=0;i<waypoints.length-1;i++){var a=waypoints[i],b=waypoints[i+1];for(var j=0;j<=steps;j++){var t=j/steps;coords.push([a.lng+t*(b.lng-a.lng),a.lat+t*(b.lat-a.lat)]);}}
+  applyRoute(coords,true);
+}
+function applyRoute(coords,isStraight){
+  routeCoords=coords;cumDist=buildCum(coords);totalDist=cumDist[cumDist.length-1];
+  wipeRoute();
+  routeLayer=L.polyline(coords.map(function(c){return[c[1],c[0]];}),{color:isStraight?'#f5a623':'#00e5a0',weight:5,opacity:.85}).addTo(map);
+  walkerMkr=L.marker([coords[0][1],coords[0][0]],{icon:walkerIcon,zIndexOffset:1000}).addTo(map);
+  map.fitBounds(routeLayer.getBounds(),{padding:[60,60]});
+  hasRoute=true;distTrav=0;elapsedS=0;
+  updateStats();refreshUI();setSheet('full');
+  toast(isStraight?'⚠️ Straight-line — '+totalDist.toFixed(2)+' km':'✅ Route ready — '+totalDist.toFixed(2)+' km · '+waypoints.length+' stops');
+}
+function wipeRoute(){if(routeLayer){map.removeLayer(routeLayer);routeLayer=null;}if(walkerMkr){map.removeLayer(walkerMkr);walkerMkr=null;}}
+
+// ── ACTIONS ──
+function mainAction(){
+  if(waypoints.length<2){toast('Add at least 2 stops');return;}
+  if(!hasRoute){planRoute();return;}
+  if(hasRoute&&!isWalking){startWalk();return;}
+  if(isWalking){pauseWalk();return;}
+}
+function startWalk(){
+  if(!hasRoute)return;
+  isWalking=true;refreshUI();
+  walkTimer=setInterval(function(){
+    elapsedS++;distTrav+=spd/3600;
+    if(distTrav>=totalDist){distTrav=totalDist;clearInterval(walkTimer);isWalking=false;moveWalker();updateStats();showArrived();return;}
+    moveWalker();updateStats();
+  },1000);
+}
+function pauseWalk(){clearInterval(walkTimer);isWalking=false;refreshUI();toast('Paused — tap Start Walk to continue');}
+function resetWalk(){
+  clearInterval(walkTimer);isWalking=false;distTrav=0;elapsedS=0;
+  document.getElementById('arrived').classList.remove('show');
+  if(routeCoords.length>0&&walkerMkr){walkerMkr.setLatLng([routeCoords[0][1],routeCoords[0][0]]);map.panTo([routeCoords[0][1],routeCoords[0][0]]);}
+  updateStats();refreshUI();toast('Walk reset — waypoints kept');
+}
+function walkAgain(){document.getElementById('arrived').classList.remove('show');resetWalk();}
+function resetAll(){
+  clearInterval(walkTimer);isWalking=false;hasRoute=false;distTrav=0;elapsedS=0;waypoints=[];
+  wipeRoute();wpMarkers.forEach(function(m){if(m)map.removeLayer(m);});wpMarkers=[];
+  saveWaypoints();document.getElementById('arrived').classList.remove('show');
+  document.getElementById('wpSummary').style.display='none';
+  updateStats();refreshUI();setSheet('mini');toast('All waypoints cleared');
+}
+function showArrived(){
+  document.getElementById('arrDist').textContent=totalDist.toFixed(2);
+  document.getElementById('arrTime').textContent=fmt(elapsedS);
+  document.getElementById('arrived').classList.add('show');
+}
+function moveWalker(){
+  if(!walkerMkr)return;
+  var pos=posAt(distTrav);
+  walkerMkr.setLatLng([pos[1],pos[0]]);
+  map.panTo([pos[1],pos[0]],{animate:true,duration:.8});
+}
+function updateStats(){
+  var cov=distTrav,rem=Math.max(0,totalDist-cov),pct=totalDist>0?(cov/totalDist*100):0,etaS=spd>0?(rem/spd*3600):0;
+  document.getElementById('sCov').textContent=cov.toFixed(2);
+  document.getElementById('sRem').textContent=totalDist>0?rem.toFixed(2):'—';
+  document.getElementById('sTime').textContent=fmt(elapsedS);
+  document.getElementById('sFill').style.width=pct.toFixed(1)+'%';
+  document.getElementById('sPct').textContent=pct.toFixed(1)+'%';
+  document.getElementById('sETA').textContent=totalDist>0?'ETA '+fmt(etaS):'ETA —';
+}
+function setSpd(v){spd=Math.max(1,Math.min(15,parseFloat(v)));document.getElementById('spdNum').textContent=spd.toFixed(1);document.querySelectorAll('.pre').forEach(function(b){b.classList.toggle('on',parseFloat(b.getAttribute('data-v'))===spd);});}
+function adjSpd(d){setSpd(spd+d);}
+function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('show');},3000);}
+function fmt(s){var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=Math.floor(s%60);return h>0?(pad(h)+':'+pad(m)+':'+pad(ss)):(pad(m)+':'+pad(ss));}
+function pad(n){return String(Math.floor(n)).padStart(2,'0');}
+
+refreshUI();updateStats();loadWaypoints();
+</script>
+</body>
+</html>
